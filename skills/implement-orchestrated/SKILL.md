@@ -1,7 +1,7 @@
 ---
 name: implement-orchestrated
-description: "Implement a spec's ticket graph with parallel coder subagents, each in its own worktree: dispatch the frontier, review every ticket, send fixes back to the same coder, merge, repeat, then run the final review gate."
-argument-hint: "<spec path | issue URL or number> [max parallel coders, default 3]"
+description: "Implement a spec's ticket graph with parallel coder subagents, each in its own worktree: dispatch the frontier, check every ticket (a reviewer for the risky ones), send fixes back to the same coder, merge, repeat, then run the final gate."
+argument-hint: "<spec path | issue URL or number> [max parallel coders, default 3] [review-all]"
 disable-model-invocation: true
 ---
 
@@ -61,16 +61,25 @@ For each frontier ticket while fewer than N coders are running: claim the ticket
 
 Done when every frontier ticket is claimed and dispatched, or N coders are running.
 
-### 4. Verify each finished ticket
+### 4. Check each finished ticket
 
-When a coder reports, spawn a `reviewer` with the reviewer brief. Two verdicts:
+When a coder reports, check the report against the ticket yourself: every acceptance criterion has a passing test at a seam or a stated reason it cannot, the full suite ran in the coder's worktree, and nothing is left ambiguous. For an ordinary ticket that is enough to merge. Step 5 runs the suite on the merged branch, and step 6 reviews the whole diff against the spec and the standards, so a second reviewer here would ask the same questions twice.
+
+Spawn a `reviewer` with the reviewer brief when an early, independent look pays for itself:
+
+- the ticket is risky: a data migration or backfill, money or billing, auth or permissions, a destructive call to an external service;
+- two or more open tickets are blocked by it, so a mistake here would be built on;
+- the report leaves a criterion untested, raises a design objection, or does not match the diff;
+- the arguments say `review-all`.
+
+Record in `state.md` which tickets got a reviewer and why. A gap you find in your own check goes back to the **same coder** as a fix follow-up, like a reviewer's finding. A reviewer returns one of two verdicts:
 
 - **Approved**: go to step 5.
 - **Needs fixes**: save the findings to `<notes>/review-<NN>-r<k>.md`, then send the **same coder** the fix follow-up below. It resumes with its previous context intact, so it needs the pointer and nothing else. Review again when it reports.
 
 After the second fix round still ends in Needs fixes, leave that ticket claimed, record it as **escalated** in `state.md`, and continue with the rest of the frontier. Tell the user at the end.
 
-Done when the ticket is Approved or escalated.
+Done when the ticket is checked (and Approved, if it was reviewed) or escalated.
 
 ### 5. Merge and close
 
@@ -85,9 +94,13 @@ Recompute the frontier and return to step 3. Done when every ticket is closed or
 
 ### 6. Final gate
 
-1. Call the Skill tool with "mattpocock-skills:code-review" — the two-axis Standards + Spec review, not a bug hunt — fixed point = the commit the feature branch started from. Fix every finding with one `coder` without isolation on the feature branch; commit.
-2. Hunt for correctness bugs — **no gate before this one does**. The per-ticket reviews ask whether each ticket's acceptance criteria are met; step 1 asks whether the code follows the repo's standards and the spec. A bug that satisfies both passes them all. Call the Skill tool with the bare "code-review" at `max` effort, targeting `<base-commit>...HEAD`; it reports ranked findings, each with a concrete failure scenario. Triage them yourself: fix the real ones with one `coder` without isolation on the feature branch, rerun the full suite, and record every finding you reject with the reason. Skip only when the diff is docs-only.
-3. Spawn `final-reviewer` with the spec pointer and `git diff <base-commit>...HEAD`. It runs last on purpose, so it sees the fixes from steps 1 and 2. On **With fixes**, run one more fix round with the same coder; on **No**, escalate.
+The gate has three parts. Each asks something the others do not, and the first two run at the same time on the same commit, because neither needs the other's fixes.
+
+1. **Spec and standards.** Call the Skill tool with "mattpocock-skills:code-review" — the two-axis Standards + Spec review, not a bug hunt — fixed point = the commit the feature branch started from.
+2. **Correctness bugs.** Nothing before this looks for them: the ticket checks ask whether the acceptance criteria are met, and part 1 asks whether the code follows the spec and the repo's standards. A bug that satisfies both passes them all. Call the Skill tool with the bare "code-review" at `max` effort, targeting `<base-commit>...HEAD`; it reports ranked findings, each with a concrete failure scenario. Skip only when the diff is docs-only.
+
+   Triage the findings of 1 and 2 yourself. Fix the real ones in one round with one `coder` without isolation on the feature branch, rerun the full suite, commit, and record every finding you reject with the reason.
+3. **The fix round and the seams between tickets.** Spawn `final-reviewer` with the spec pointer, `git diff <base-commit>...HEAD`, and the commit range of the fix round. It looks at what parts 1 and 2 could not see: regressions the fixes introduced, drift and contradictions across tickets, docs that no longer match the code. Tell it that spec coverage and standards were reviewed in part 1, so it does not repeat that pass. Skip this part when parts 1 and 2 changed no code and the feature is a single ticket: there is no fix round and no seam to look at. On **With fixes**, run one more fix round with the same coder, then send the same `final-reviewer` that diff alone; on **No**, escalate.
 4. Push. Mark the PR ready for review, or report the branch name when there is no remote.
 5. Remove any remaining worktrees and ticket branches.
 
@@ -111,7 +124,7 @@ You are in your own git worktree on your own branch; every command and edit stay
 Ticket: <ticket pointer>. Spec: <spec pointer>.
 Diff: `git diff <feature-branch>...<ticket-branch>`. Commits: `git log <feature-branch>..<ticket-branch> --oneline`.
 
-Check every acceptance criterion against the diff, and run the tests the coder reports as passing rather than trusting the report. Report criteria that are missing or partial, behaviour the ticket did not ask for, implementations that look wrong, and standards problems, each with file:line. Under 400 words. End with the verdict: Approved / Needs fixes.
+Check every acceptance criterion against the diff, and run the tests the coder reports as passing rather than trusting the report. Report criteria that are missing or partial, behaviour the ticket did not ask for, implementations that look wrong, and standards problems, each with file:line. Report every finding you have and nothing else: no summary of the diff. End with the verdict: Approved / Needs fixes.
 ```
 
 ### Fix follow-up (to the same coder)

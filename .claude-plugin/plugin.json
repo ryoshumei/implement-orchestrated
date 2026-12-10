@@ -1,7 +1,7 @@
 {
   "name": "implement-orchestrated",
-  "version": "0.1.8",
-  "description": "Orchestrator-subagent /implement for Claude Code, built on Matt Pocock's skills: parallel coders in worktrees, per-ticket review, fixes sent back to the same coder with its context intact.",
+  "version": "0.1.9",
+  "description": "Orchestrator-subagent /implement for Claude Code, built on Matt Pocock's skills: parallel coders in worktrees, a review for the risky tickets, fixes sent back to the same coder with its context intact.",
   "author": {
     "name": "ryoshumei",
     "url": "https://github.com/ryoshumei"

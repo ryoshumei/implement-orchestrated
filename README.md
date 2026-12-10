@@ -5,10 +5,10 @@ An orchestrator-subagent `/implement` for [Claude Code](https://code.claude.com)
 Matt's flow is `/grill-with-docs → /to-spec → /to-tickets → /implement`, where `/implement` builds one ticket per session. This plugin keeps the first three steps and replaces the last one with a single command that works the whole ticket graph:
 
 - dispatches every unblocked ticket (the **frontier**) to a `coder` subagent, each in its own git worktree, up to N in parallel
-- reviews every finished ticket with a `reviewer` subagent
+- checks every finished ticket against its acceptance criteria, and sends the risky ones (data migrations, money, auth, destructive external calls, tickets that two or more others build on) to a `reviewer` subagent; add `review-all` to review every ticket
 - sends review findings back to the **same coder**, which resumes with its previous context intact
 - merges, closes the ticket, recomputes the frontier, repeats
-- finishes with three gates — Matt's `code-review` (Standards + Spec), a `max`-effort bug hunt, and a `final-reviewer` pass — then pushes and marks the PR ready
+- finishes with a three-part gate — Matt's `code-review` (Standards + Spec) and a `max`-effort bug hunt run side by side with one fix round, then a `final-reviewer` pass over that fix round and the seams between tickets — then pushes and marks the PR ready
 
 It uses only documented Claude Code features: the Agent tool with `isolation: worktree`, `SendMessage` to resume a subagent, the `worktree.baseRef` setting, and `.worktreeinclude`.
 
@@ -73,7 +73,7 @@ List specific paths. Do not list `.claude/` wholesale: `.claude/worktrees/` hold
 Start a fresh session in the repo, on a clean working tree:
 
 ```
-/implement-orchestrated <spec path | issue URL or number> [max parallel coders, default 3]
+/implement-orchestrated <spec path | issue URL or number> [max parallel coders, default 3] [review-all]
 ```
 
 Example:
@@ -90,8 +90,8 @@ The orchestrator restates the plan (branch, ticket count, first frontier, N) and
 | --- | --- |
 | `skills/implement-orchestrated/SKILL.md` | The orchestrator. User-invoked only. |
 | `agents/coder.md` | Implementer: pre-agreed seams, red → green via Matt's `tdd` skill, reports by context pointers. Pinned to Opus with max effort; change `model`/`effort` to taste. |
-| `agents/reviewer.md` | Per-ticket spec and quality review; verifies the coder's claims by running things. |
-| `agents/final-reviewer.md` | Whole-branch review at the end. Declares `model: inherit` explicitly so it always runs on the session model, even when `CLAUDE_CODE_SUBAGENT_MODEL` sets a cheaper default for other subagents. |
+| `agents/reviewer.md` | Spec and quality review of one ticket, used for the risky ones (or all, with `review-all`); verifies the coder's claims by running things. |
+| `agents/final-reviewer.md` | Last part of the final gate: the fix round and what ticket-level checks cannot see. Declares `model: inherit` explicitly so it always runs on the session model, even when `CLAUDE_CODE_SUBAGENT_MODEL` sets a cheaper default for other subagents. |
 
 `coder` has no `isolation` in its frontmatter on purpose: the orchestrator passes `isolation: worktree` per call, so the same agent still works for ordinary bug fixes.
 
