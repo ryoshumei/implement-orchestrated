@@ -9,7 +9,7 @@
     {
       "name": "implement-orchestrated",
       "source": "./",
-      "description": "Orchestrator-subagent /implement built on Matt Pocock's skills: parallel coders in worktrees, per-ticket review, fixes sent back to the same coder.",
+      "description": "Orchestrator-subagent /implement built on Matt Pocock's skills: parallel coders in worktrees, a review for the risky tickets, fixes sent back to the same coder.",
       "category": "engineering",
       "keywords": ["orchestrator", "subagents", "worktree", "tdd", "mattpocock-skills"]
     }
